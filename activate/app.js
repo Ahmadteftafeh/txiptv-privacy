@@ -224,16 +224,35 @@ async function send(ev) {
   }
 }
 
+/**
+ * The TV's QR opens this page with #id=XXXXXXXX (a fragment: never sent to any server). The key is never in the link.
+ * Fills the ID from the link; a different ID than the one shown also clears the key (it belongs to the other TV)
+ * and leaves the "sent" view. Returns true when the link had an ID.
+ */
+function idFromLink() {
+  const m = location.hash.match(/(?:^#|&)id=([A-Za-z0-9-]{8,12})/);
+  if (!m) return false;
+  const id = normId(m[1]).slice(0, 8);
+  if (id !== $("deviceId").value) {
+    $("deviceId").value = id;
+    $("deviceKey").value = "";
+    $("done").hidden = true;
+    $("form").hidden = false;
+    showStatus("", "");
+  }
+  return true;
+}
+
 function init() {
   applyLang();
   if (!CONFIGURED) {
     $("notConfigured").hidden = false;
     $("send").disabled = true;
   }
-  // The TV's QR opens this page with #id=XXXXXXXX (a fragment: never sent to any server). The key is never in the link.
-  const m = location.hash.match(/(?:^#|&)id=([A-Za-z0-9-]{8,12})/);
-  if (m) $("deviceId").value = normId(m[1]);
-  $(m ? "deviceKey" : "deviceId").focus();
+  $(idFromLink() ? "deviceKey" : "deviceId").focus();
+  // A second TV's QR opened in the same tab only changes the fragment: the page does not reload, so read it again
+  // (the old ID stayed and the new TV's key was tried against the old device, counting toward its lock).
+  window.addEventListener("hashchange", () => { if (idFromLink()) $("deviceKey").focus(); });
   $("deviceId").addEventListener("input", (e) => { e.target.value = normId(e.target.value).slice(0, 8); });
   $("deviceKey").addEventListener("input", (e) => { e.target.value = e.target.value.replace(/\D/g, "").slice(0, 6); });
   document.querySelectorAll("input[name=type]").forEach((r) => r.addEventListener("change", () => {
